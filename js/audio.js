@@ -17,6 +17,7 @@
     noiseBuf: null,
     intensity: 0.25,
     calm: false,
+    stealth: 0,
   };
 
   function midi(n) {
@@ -381,7 +382,10 @@
       const bass = track.bass[step % track.bass.length];
       if (bass != null) bassNote(midi(track.root - 12 + bass), t, stepDur * 0.9, dest);
 
-      const heat = AudioSys.calm ? 0.15 : AudioSys.intensity;
+      const heat = AudioSys.calm ? 0.15 : Math.min(1, AudioSys.intensity + AudioSys.stealth * 0.55);
+      if (AudioSys.stealth > 0.2 && step % 4 === 0) {
+        tone(midi(track.root - 5), t, stepDur * 1.6, "sawtooth", 0.03 + AudioSys.stealth * 0.04, dest, midi(track.root - 8));
+      }
       if (heat > 0.2 && step % 2 === 0) {
         const toneIndex = track.arp[(step / 2) % track.arp.length] % chord.length;
         arpNote(midi(track.root + 12 + chord[toneIndex]), t, dest, track.bright + heat * 0.2);
@@ -449,6 +453,10 @@
 
   AudioSys.setCalm = function (calm) {
     AudioSys.calm = !!calm;
+  };
+
+  AudioSys.setStealth = function (amount) {
+    AudioSys.stealth = Math.max(0, Math.min(1, amount || 0));
   };
 
   AudioSys.beatInfo = function () {

@@ -1,24 +1,25 @@
-/* NEET. Lifestyle missions, local saves and optional $NEET cosmetics. */
+/* NEET title, menus and the in level HUD. */
 (function () {
-  const W = 390;
-  const H = 844;
   const SAVE_KEY = "proofOfNapSaveV1";
   const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"];
-  const DAY_LABEL = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", weekend: "Weekend", endless: "Endless", daily: "Daily" };
+  const DAY_SHORT = { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri" };
+  const DAY_LABEL = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday" };
   const CHARS = [
-    { id: "pip", name: "Pip", title: "Blanket Philosopher", blurb: "Treats a lie in like a serious craft.", perk: "Cosy Pulse", unlock: "Ready from the first nap" },
-    { id: "rin", name: "Rin", title: "Night Owl", blurb: "Hears a phone ping from two rooms away and ignores it.", perk: "Late Ping", unlock: "Clear Monday or gather 60 coins" },
-    { id: "biscuit", name: "Biscuit", title: "Snack Legend", blurb: "Believes noodles are a full personality.", perk: "Snack Power", unlock: "Clear Tuesday or gather 110 coins" },
-    { id: "juno", name: "Juno", title: "Takeaway Poet", blurb: "Barely moves until the doorbell invents a new personality.", perk: "Slipper Dash", unlock: "Clear Wednesday or gather 170 coins" },
-    { id: "moss", name: "Moss", title: "Interview Ghost", blurb: "Agrees with everyone and then vanishes.", perk: "Soft No", unlock: "Clear Thursday or gather 230 coins" },
-    { id: "kite", name: "Kite", title: "Long Stay", blurb: "Has survived every family dinner and still will not sit up.", perk: "Second Wind", unlock: "Finish the week story" },
+    { id: "pip", name: "Pip", title: "Blanket Philosopher", tint: 0xc4b49a, unlock: "Ready from the start" },
+    { id: "rin", name: "Rin", title: "Night Owl", tint: 0x8ea0b8, unlock: "Clear Monday" },
+    { id: "biscuit", name: "Biscuit", title: "Snack Legend", tint: 0xd08a4c, unlock: "Clear Tuesday" },
+    { id: "juno", name: "Juno", title: "Takeaway Poet", tint: 0x8d6aa8, unlock: "Clear Wednesday" },
+    { id: "moss", name: "Moss", title: "Interview Ghost", tint: 0x6f9a62, unlock: "Clear Thursday" },
+    { id: "kite", name: "Kite", title: "Long Stay", tint: 0x4d4d4d, unlock: "Finish Friday" },
+  ];
+  const SHOP = [
+    { id: "plant", name: "Bedroom plant", price: 40, blurb: "A bit of green by the wardrobe." },
+    { id: "lamp", name: "Floor lamp", price: 55, blurb: "Warmer light beside the desk." },
   ];
   const PREMIUM = [
     { id: "trailgrey", name: "Quiet static", rarity: "Common", price: 2500, kind: "trail", blurb: "A soft grey spark trail." },
     { id: "greenglow", name: "Green hour glow", rarity: "Rare", price: 8000, kind: "skin", blurb: "A money green aura on the napper." },
-    { id: "cardnight", name: "Night in card", rarity: "Rare", price: 6000, kind: "card", blurb: "A title card for staying in." },
-    { id: "hololook", name: "Holo hoodie", rarity: "Epic", price: 20000, kind: "skin", blurb: "Shine, scan light and a moving rim." },
-    { id: "cardstay", name: "Staying in card", rarity: "Epic", price: 15000, kind: "card", blurb: "Bevelled staying in lettering." },
+    { id: "hololook", name: "Holo hoodie", rarity: "Epic", price: 20000, kind: "skin", blurb: "A moving rim of light." },
     { id: "legendnap", name: "Proof of legend", rarity: "Legendary", price: 50000, kind: "skin", blurb: "Orbiting sparks and a private sting." },
   ];
   const TIPS = [
@@ -26,45 +27,29 @@
     { amount: 10000, badge: "Patron" },
     { amount: 50000, badge: "Legend" },
   ];
-  const RARITY = {
-    Common: "#c8c8c8",
-    Rare: "#39FF14",
-    Epic: "#e8ffe0",
-    Legendary: "#f4fff0",
-  };
 
   const worldCanvas = document.getElementById("world");
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
 
   const state = {
-    scene: "title",
+    scene: "loading",
+    menu: "",
     t: 0,
     last: 0,
     buttons: [],
-    pointer: { x: 0, y: 0, down: false },
-    swipe: null,
-    tap: false,
-    hold: false,
-    answer: null,
-    drag: null,
-    level: null,
-    result: null,
-    story: null,
-    dayIndex: 0,
-    mode: "story",
-    selectIndex: 0,
-    premiumIndex: 0,
     toast: "",
     toastT: 0,
-    fade: 0,
-    fadeDir: 0,
-    pending: null,
-    particles: [],
-    floats: [],
-    reveal: null,
     busy: "",
-    shareUrl: "",
+    result: null,
+    stick: { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 },
+    look: { active: false, id: null, x: 0, y: 0 },
+    keys: {},
+    lookX: 0,
+    lookY: 0,
+    actionQueued: false,
+    width: 390,
+    height: 844,
   };
 
   const save = loadSave();
@@ -74,24 +59,14 @@
       coins: 20,
       selected: "pip",
       unlocked: ["pip"],
-      stars: { monday: 0, tuesday: 0, wednesday: 0, thursday: 0, friday: 0, weekend: 0 },
-      best: { monday: 0, tuesday: 0, wednesday: 0, thursday: 0, friday: 0, weekend: 0, endless: 0, daily: 0 },
-      achievements: [],
-      storyDone: false,
-      storyDay: 0,
-      cosmetics: { blanket: "classic", skin: "none", trail: "none", card: "none" },
-      ownedCosmetics: ["classic"],
+      stars: { monday: 0, tuesday: 0, wednesday: 0, thursday: 0, friday: 0 },
+      cosmetics: { skin: "none", trail: "none" },
+      owned: [],
       muted: false,
       quality: "high",
-      dailyDate: "",
-      dailyBest: 0,
-      endlessBest: 0,
-      plays: 0,
-      board: [],
-      holderBoard: [],
+      storyDay: 0,
       walletUnlocks: {},
       tipBadges: {},
-      upgrades: [],
     };
   }
 
@@ -101,13 +76,11 @@
       if (!raw) return defaultSave();
       const parsed = JSON.parse(raw);
       const loaded = Object.assign(defaultSave(), parsed);
-      loaded.cosmetics = Object.assign(defaultSave().cosmetics, parsed.cosmetics || {});
+      loaded.stars = Object.assign(defaultSave().stars, parsed.stars || {});
       loaded.walletUnlocks = parsed.walletUnlocks || {};
       loaded.tipBadges = parsed.tipBadges || {};
-      loaded.board = parsed.board || [];
-      loaded.holderBoard = parsed.holderBoard || [];
-      loaded.stars = Object.assign(defaultSave().stars, parsed.stars || {});
-      loaded.best = Object.assign(defaultSave().best, parsed.best || {});
+      loaded.owned = parsed.owned || [];
+      loaded.unlocked = parsed.unlocked || ["pip"];
       return loaded;
     } catch (err) {
       return defaultSave();
@@ -115,7 +88,7 @@
   }
 
   function persist() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
-  function toast(msg) { state.toast = msg; state.toastT = 2.2; }
+  function toast(msg) { state.toast = msg; state.toastT = 2.4; }
   function charById(id) { return CHARS.find(function (c) { return c.id === id; }) || CHARS[0]; }
 
   function walletRecord() {
@@ -125,116 +98,86 @@
     return save.walletUnlocks[key];
   }
   function ownsPremium(id) { return walletRecord().items.indexOf(id) >= 0; }
-  function holderSkinOpen(id) {
-    if (id === "bagholder") return NeetWallet.balance > 0;
-    if (id === "deepvault") return NeetWallet.balance >= 100000;
-    return false;
+
+  function nextDay() {
+    for (let i = 0; i < DAYS.length; i++) {
+      if ((save.stars[DAYS[i]] || 0) < 1) return DAYS[i];
+    }
+    return "friday";
   }
-  function equippedSkin() {
-    const skin = save.cosmetics.skin || "none";
-    if (skin === "bagholder" || skin === "deepvault") return holderSkinOpen(skin) ? skin : "none";
-    if (skin !== "none" && !ownsPremium(skin)) return "none";
-    return skin;
+
+  function dayOpen(day) {
+    const index = DAYS.indexOf(day);
+    if (index <= 0) return true;
+    return (save.stars[DAYS[index - 1]] || 0) > 0 || index <= save.storyDay;
+  }
+
+  function unlockFor(day) {
+    const map = { monday: "rin", tuesday: "biscuit", wednesday: "juno", thursday: "moss", friday: "kite" };
+    const id = map[day];
+    if (id && save.unlocked.indexOf(id) < 0) save.unlocked.push(id);
   }
 
   function resize() {
-    const dpr = Math.min(save.quality === "low" ? 1.25 : 2, window.devicePixelRatio || 1);
-    const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
-    const cssW = Math.floor(W * scale);
-    const cssH = Math.floor(H * scale);
+    const stage = document.getElementById("stage");
+    const rect = stage.getBoundingClientRect();
+    const scale = Math.min(rect.width / 390, rect.height / 844);
+    const cssW = Math.round(390 * scale);
+    const cssH = Math.round(844 * scale);
+    const dpr = Math.min(window.devicePixelRatio || 1, save.quality === "low" ? 1 : 1.5);
     [worldCanvas, canvas].forEach(function (c) {
       c.style.width = cssW + "px";
       c.style.height = cssH + "px";
+      c.width = Math.round(390 * dpr);
+      c.height = Math.round(844 * dpr);
     });
-    canvas.width = Math.floor(W * dpr);
-    canvas.height = Math.floor(H * dpr);
+    state.width = 390;
+    state.height = 844;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (window.World) World.resize();
-  }
-
-  function go(scene) {
-    state.pending = scene;
-    state.fadeDir = 1;
+    if (window.NeetHouse && NeetHouse.renderer) NeetHouse.resize(390, 844, dpr);
   }
 
   function startAudio() {
+    if (!window.AudioSys) return;
     AudioSys.unlock();
     AudioSys.setMuted(save.muted);
   }
 
-  function roomFor(id) {
-    if (id === "tuesday") return "hall";
-    if (id === "thursday") return "door";
-    if (id === "friday") return "office";
-    if (id === "weekend") return "lounge";
-    return "bedroom";
-  }
-
-  function beginLevel(id, mode) {
-    state.mode = mode || state.mode;
-    state.level = Missions.create(id, { seed: todaySeed(), twist: "" });
-    state.result = null;
-    AudioSys.setCalm(false);
-    AudioSys.setIntensity(0.3);
-    AudioSys.setMood(id === "daily" ? "daily" : id === "endless" ? "endless" : id === "weekend" ? "weekend" : DAYS.indexOf(id) >= 0 ? id : "menu");
-    const playId = state.level.innerId || state.level.dailyId || id;
-    World.show(roomFor(playId));
-    World.setHero(save.selected, "idle", 0, 0, playId === "tuesday" || playId === "thursday" ? -1.2 : 0.2);
-    World.setHeroVisible(playId !== "weekend");
-    World.setSkin(equippedSkin());
-    go("play");
-  }
-
-  function todaySeed() {
-    const d = new Date();
-    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  }
-
-  function checkUnlocks() {
-    if (save.stars.monday > 0 || save.coins >= 60) unlockChar("rin");
-    if (save.stars.tuesday > 0 || save.coins >= 110) unlockChar("biscuit");
-    if (save.stars.wednesday > 0 || save.coins >= 170) unlockChar("juno");
-    if (save.stars.thursday > 0 || save.coins >= 230) unlockChar("moss");
-    if (save.storyDone) unlockChar("kite");
-  }
-  function unlockChar(id) {
-    if (save.unlocked.indexOf(id) < 0) {
-      save.unlocked.push(id);
-      persist();
+  function beginLevel(day) {
+    if (!dayOpen(day)) {
+      toast("Clear the day before this one");
+      return;
     }
+    state.scene = "play";
+    state.menu = "";
+    state.result = null;
+    const hero = charById(save.selected);
+    NeetPlay.start(day, { tint: hero.tint });
+    NeetHouse.setDecor({ plant: save.owned.indexOf("plant") >= 0, lamp: save.owned.indexOf("lamp") >= 0 });
+    startAudio();
   }
 
   function endLevel() {
-    const lv = state.level;
-    if (!lv || !lv.done || state.result) return;
-    const win = lv.win;
-    const score = Math.floor(lv.score + lv.bestCombo * 4);
-    if (win) {
-      const coins = 10 + Math.min(20, lv.bestCombo);
-      save.coins += coins;
-      save.plays += 1;
-      const key = lv.id === "daily" ? "daily" : lv.id === "endless" ? "endless" : (lv.dailyId || lv.id);
-      save.best[key] = Math.max(save.best[key] || 0, score);
-      if (DAYS.indexOf(key) >= 0 || key === "weekend") save.stars[key] = Math.max(save.stars[key] || 0, lv.bestCombo > 16 ? 3 : lv.bestCombo > 8 ? 2 : 1);
-      if (state.mode === "story" && state.dayIndex < 5) save.storyDay = Math.max(save.storyDay, state.dayIndex + 1);
-      if (state.mode === "story" && state.dayIndex >= 4) save.storyDone = true;
-      recordScore(key, score);
-      checkUnlocks();
+    const snap = NeetPlay.snapshot();
+    const stars = NeetPlay.starsFor();
+    if (!snap.failed) {
+      save.stars[snap.day] = Math.max(save.stars[snap.day] || 0, stars);
+      save.coins += 8 * stars + snap.collected * 3;
+      unlockFor(snap.day);
+      const index = DAYS.indexOf(snap.day);
+      save.storyDay = Math.max(save.storyDay, index + 1);
       persist();
-      AudioSys.sfx("win");
-      state.result = { win: true, score: score, combo: lv.bestCombo, coins: coins, reason: "", progress: 100, goal: 100, best: save.best[key] || score, id: lv.id };
-    } else {
-      AudioSys.sfx("lose");
-      const key = lv.id;
-      state.result = { win: false, score: score, combo: lv.bestCombo, coins: 0, reason: lv.reason, progress: Math.floor(lv.progress), goal: lv.goal, best: save.best[key] || 0, id: lv.id };
     }
-    go(win ? "upgrade" : "result");
-  }
-
-  function recordScore(day, score) {
-    const row = { day: day, score: score, name: charById(save.selected).name, wallet: (window.NeetWallet && NeetWallet.pubkey) || "" };
-    save.board = (save.board || []).concat([row]).sort(function (a, b) { return b.score - a.score; }).slice(0, 12);
-    if (window.NeetWallet && NeetWallet.tier()) save.holderBoard = (save.holderBoard || []).concat([row]).sort(function (a, b) { return b.score - a.score; }).slice(0, 12);
+    state.result = {
+      day: snap.day,
+      failed: snap.failed,
+      reason: snap.failReason,
+      stars: stars,
+      time: snap.time,
+      par: snap.par,
+      collected: snap.collected,
+    };
+    state.scene = "result";
   }
 
   function addBtn(b) { state.buttons.push(b); }
@@ -247,12 +190,6 @@
     ctx.fillText(str, x, y);
   }
 
-  function panel(x, y, w, h) {
-    ctx.fillStyle = "rgba(10,10,10,0.72)";
-    round(x, y, w, h, 14);
-    ctx.fill();
-  }
-
   function round(x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -263,460 +200,278 @@
     ctx.closePath();
   }
 
-  function wordmark(label, x, y, size) {
-    ctx.save();
-    ctx.font = "700 " + size + "px Fredoka, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = "#111";
-    ctx.strokeText(label, x, y + 3);
-    const g = ctx.createLinearGradient(0, y - size / 2, 0, y + size / 2);
-    g.addColorStop(0, "#f4f4f4");
-    g.addColorStop(0.45, "#bdbdbd");
-    g.addColorStop(1, "#6e6e6e");
-    ctx.fillStyle = g;
-    ctx.fillText(label, x, y);
-    ctx.restore();
-  }
-
-  function drawButtons() {
-    state.buttons.forEach(function (b) {
-      ctx.fillStyle = b.fill || "#2E7D32";
-      round(b.x, b.y, b.w, b.h, 12);
-      ctx.fill();
-      text(b.label, b.x + b.w / 2, b.y + b.h / 2, b.font || "700 16px Nunito, sans-serif", "#f5f5f5", "center");
-    });
+  function button(b) {
+    addBtn(b);
+    round(b.x, b.y, b.w, b.h, b.r || 16);
+    ctx.fillStyle = b.fill || "#f4f4f4";
+    ctx.fill();
+    if (b.stroke) {
+      ctx.strokeStyle = b.stroke;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    text(b.label, b.x + b.w / 2, b.y + b.h / 2, b.font || "700 22px Fredoka, sans-serif", b.color || "#111", "center");
   }
 
   function drawTitle() {
-    text("Not in Employment, Education, or Training", 195, 168, "italic 13px 'Space Mono', monospace", "#e6e6e6", "center");
-    wordmark("NEET", 195, 118, 72);
-    text("> when tomorrow is Monday", 195, 210, "400 14px 'Space Mono', monospace", "#39FF14", "center");
-    text("> but you are unemployed", 195, 232, "400 14px 'Space Mono', monospace", "#39FF14", "center");
-    text("Fan game. Not affiliated with the $NEET team.", 195, 268, "400 11px 'Space Mono', monospace", "#cfcfcf", "center");
-    text("Not financial advice. Cosmetics only.", 195, 284, "400 11px 'Space Mono', monospace", "#cfcfcf", "center");
-    if (window.NeetWallet && NeetWallet.tier()) text(NeetWallet.tier().label, 195, 308, "700 13px Nunito, sans-serif", "#39FF14", "center");
-    addBtn({ x: 70, y: 500, w: 250, h: 44, label: save.storyDay > 0 && !save.storyDone ? "Continue" : "Start the week", action: "play" });
-    addBtn({ x: 70, y: 550, w: 250, h: 36, label: "Characters", action: "select", fill: "#1e1e1e" });
-    addBtn({ x: 70, y: 592, w: 120, h: 34, label: "Shop", action: "shop", fill: "#1e1e1e" });
-    addBtn({ x: 200, y: 592, w: 120, h: 34, label: "Premium", action: "premium", fill: "#143016" });
-    addBtn({ x: 70, y: 632, w: 120, h: 34, label: "Holders", action: "holders", fill: "#143016" });
-    addBtn({ x: 200, y: 632, w: 120, h: 34, label: "Tip the dev", action: "tip", fill: "#1e1e1e" });
-    addBtn({ x: 70, y: 672, w: 78, h: 32, label: "Scores", action: "scores", fill: "#1e1e1e", font: "700 13px Nunito, sans-serif" });
-    addBtn({ x: 156, y: 672, w: 78, h: 32, label: "Weekend", action: "weekend", fill: "#1a3d1c", font: "700 13px Nunito, sans-serif" });
-    addBtn({ x: 242, y: 672, w: 78, h: 32, label: "Daily", action: "daily", fill: "#1a3d1c", font: "700 13px Nunito, sans-serif" });
-    addBtn({ x: 70, y: 710, w: 120, h: 32, label: "Endless", action: "endless", fill: "#1a3d1c", font: "700 13px Nunito, sans-serif" });
-    addBtn({ x: 200, y: 710, w: 120, h: 32, label: NeetWallet.pubkey ? NeetWallet.short() : "Connect wallet", action: "wallet", fill: "#1a1a1a", font: "700 12px Nunito, sans-serif" });
-    addBtn({ x: 70, y: 748, w: 120, h: 32, label: save.quality === "low" ? "Quality low" : "Quality high", action: "quality", fill: "#1e1e1e", font: "700 12px Nunito, sans-serif" });
-    addBtn({ x: 200, y: 748, w: 120, h: 32, label: "Awards", action: "awards", fill: "#1e1e1e", font: "700 13px Nunito, sans-serif" });
-    addBtn({ x: 330, y: 20, w: 44, h: 36, label: save.muted ? "Off" : "On", action: "mute", fill: "#1e1e1e", font: "700 12px Nunito, sans-serif" });
-    text(String(save.coins), 28, 36, "700 16px Nunito, sans-serif", "#39FF14");
+    const g = ctx.createLinearGradient(0, 0, 0, 844);
+    g.addColorStop(0, "rgba(5,5,5,0.18)");
+    g.addColorStop(0.45, "rgba(5,5,5,0.08)");
+    g.addColorStop(1, "rgba(5,5,5,0.55)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 390, 844);
+
+    text("NEET", 195, 168, "700 78px Fredoka, sans-serif", "#f7f7f7", "center");
+    text("Not in Employment, Education, or Training", 195, 222, "500 13px Nunito, sans-serif", "#d0d0d0", "center");
+
+    button({ id: "play", label: "PLAY", x: 55, y: 430, w: 280, h: 84, r: 28, fill: "#39FF14", color: "#071107", font: "700 40px Fredoka, sans-serif" });
+    text("Continue from " + DAY_LABEL[nextDay()], 195, 532, "600 15px Nunito, sans-serif", "#f2f2f2", "center");
+
+    DAYS.forEach(function (day, i) {
+      const open = dayOpen(day);
+      const stars = save.stars[day] || 0;
+      button({
+        id: "day-" + day,
+        label: DAY_SHORT[day],
+        x: 28 + i * 68,
+        y: 575,
+        w: 60,
+        h: 44,
+        r: 14,
+        fill: open ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.28)",
+        color: open ? "#111" : "#666",
+        font: "700 16px Fredoka, sans-serif",
+      });
+      if (stars) text("★".repeat(stars), 58 + i * 68, 632, "600 12px Nunito, sans-serif", "#39FF14", "center");
+    });
+
+    button({ id: "menu", label: "☰", x: 326, y: 22, w: 46, h: 46, r: 14, fill: "rgba(255,255,255,0.9)", color: "#111", font: "700 22px Fredoka, sans-serif" });
   }
 
-  function drawSelect() {
-    panel(24, 70, 342, 620);
-    const ch = CHARS[state.selectIndex];
-    const locked = save.unlocked.indexOf(ch.id) < 0;
-    text(ch.name, 195, 430, "700 32px Fredoka, sans-serif", "#f5f5f5", "center");
-    text(ch.title, 195, 464, "700 16px Nunito, sans-serif", "#e4e4e4", "center");
-    text(ch.blurb, 195, 496, "700 14px Nunito, sans-serif", "#e3e3e3", "center");
-    text(ch.perk, 195, 530, "700 18px Fredoka, sans-serif", "#39FF14", "center");
-    text(locked ? ch.unlock : "Ready to nap", 195, 558, "700 13px Nunito, sans-serif", "#dddddd", "center");
-    addBtn({ x: 24, y: 620, w: 70, h: 48, label: "Prev", action: "prev", fill: "#353535" });
-    addBtn({ x: 296, y: 620, w: 70, h: 48, label: "Next", action: "next", fill: "#353535" });
-    addBtn({ x: 110, y: 620, w: 170, h: 48, label: locked ? "Locked" : save.selected === ch.id ? "Selected" : "Pick", action: locked ? "noop" : "pick" });
-    addBtn({ x: 70, y: 700, w: 250, h: 44, label: "Back", action: "title", fill: "#5d5d5d" });
-    World.setHero(ch.id, "idle", 0, 0, 0.4);
+  function drawMenu() {
+    ctx.fillStyle = "rgba(5,5,5,0.55)";
+    ctx.fillRect(0, 0, 390, 844);
+    round(28, 180, 334, 470, 24);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    text("Menu", 195, 220, "700 28px Fredoka, sans-serif", "#f4f4f4", "center");
+    const rows = [
+      ["characters", "Characters"],
+      ["shop", "Shop"],
+      ["wallet", "Wallet"],
+      ["settings", "Settings"],
+    ];
+    rows.forEach(function (row, i) {
+      button({ id: row[0], label: row[1], x: 56, y: 258 + i * 72, w: 278, h: 58, r: 16, fill: "#f3f3f3", color: "#111", font: "700 22px Fredoka, sans-serif" });
+    });
+    button({ id: "close", label: "Close", x: 120, y: 560, w: 150, h: 48, r: 14, fill: "#2a2a2a", color: "#f4f4f4", font: "700 18px Fredoka, sans-serif" });
+  }
+
+  function drawPanel(title) {
+    ctx.fillStyle = "rgba(5,5,5,0.62)";
+    ctx.fillRect(0, 0, 390, 844);
+    round(18, 70, 354, 700, 22);
+    ctx.fillStyle = "#101010";
+    ctx.fill();
+    text(title, 195, 108, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
+    button({ id: "back", label: "Back", x: 130, y: 700, w: 130, h: 46, r: 14, fill: "#f2f2f2", color: "#111", font: "700 18px Fredoka, sans-serif" });
+  }
+
+  function drawCharacters() {
+    drawPanel("Characters");
+    CHARS.forEach(function (ch, i) {
+      const open = save.unlocked.indexOf(ch.id) >= 0;
+      const y = 140 + i * 86;
+      round(36, y, 318, 76, 14);
+      ctx.fillStyle = save.selected === ch.id ? "#1d3a16" : "#1b1b1b";
+      ctx.fill();
+      text(ch.name, 52, y + 26, "700 20px Fredoka, sans-serif", "#f4f4f4", "left");
+      text(open ? ch.title : ch.unlock, 52, y + 50, "500 13px Nunito, sans-serif", "#c8c8c8", "left");
+      if (open) button({ id: "pick-" + ch.id, label: save.selected === ch.id ? "On" : "Use", x: 270, y: y + 16, w: 68, h: 42, r: 12, fill: "#39FF14", color: "#071107", font: "700 16px Fredoka, sans-serif" });
+    });
+  }
+
+  function drawShop() {
+    drawPanel("Shop");
+    text(save.coins + " coins", 195, 142, "600 16px Nunito, sans-serif", "#39FF14", "center");
+    SHOP.forEach(function (item, i) {
+      const y = 168 + i * 78;
+      const owned = save.owned.indexOf(item.id) >= 0;
+      round(36, y, 318, 68, 14);
+      ctx.fillStyle = "#1b1b1b";
+      ctx.fill();
+      text(item.name, 50, y + 24, "700 18px Fredoka, sans-serif", "#f4f4f4", "left");
+      text(item.blurb, 50, y + 46, "500 12px Nunito, sans-serif", "#c8c8c8", "left");
+      button({ id: "buy-" + item.id, label: owned ? "Owned" : item.price + "", x: 268, y: y + 14, w: 72, h: 40, r: 12, fill: owned ? "#333" : "#39FF14", color: owned ? "#ddd" : "#071107", font: "700 15px Fredoka, sans-serif" });
+    });
+    text("Premium cosmetics", 195, 340, "700 16px Fredoka, sans-serif", "#f4f4f4", "center");
+    PREMIUM.forEach(function (item, i) {
+      const y = 360 + i * 74;
+      const owned = ownsPremium(item.id);
+      round(36, y, 318, 66, 14);
+      ctx.fillStyle = "#1b1b1b";
+      ctx.fill();
+      text(item.name, 50, y + 22, "700 16px Fredoka, sans-serif", "#f4f4f4", "left");
+      text(item.rarity + "  " + item.price + " NEET", 50, y + 44, "500 12px Nunito, sans-serif", "#39FF14", "left");
+      button({ id: "prem-" + item.id, label: owned ? "Owned" : "Buy", x: 268, y: y + 13, w: 72, h: 40, r: 12, fill: owned ? "#333" : "#f4f4f4", color: "#111", font: "700 15px Fredoka, sans-serif" });
+    });
+  }
+
+  function drawWallet() {
+    drawPanel("Wallet");
+    const connected = window.NeetWallet && NeetWallet.pubkey;
+    text(connected ? NeetWallet.short() : "Wallet is optional", 195, 150, "600 16px Nunito, sans-serif", "#f2f2f2", "center");
+    text(connected ? (Math.round(NeetWallet.balance) + " NEET") : "The week stays playable without one", 195, 176, "500 13px Nunito, sans-serif", "#c8c8c8", "center");
+    button({ id: "connect", label: connected ? "Refresh" : "Connect", x: 95, y: 200, w: 200, h: 50, r: 14, fill: "#39FF14", color: "#071107", font: "700 20px Fredoka, sans-serif" });
+    const tier = connected && NeetWallet.tier ? NeetWallet.tier() : null;
+    text(tier ? tier.label : "Holder checks only read a balance", 195, 272, "500 13px Nunito, sans-serif", "#d0d0d0", "center");
+    text("Tips go to the project wallet", 195, 320, "600 14px Nunito, sans-serif", "#f2f2f2", "center");
+    TIPS.forEach(function (tip, i) {
+      button({ id: "tip-" + tip.amount, label: tip.amount + "  " + tip.badge, x: 70, y: 350 + i * 64, w: 250, h: 52, r: 14, fill: "#f4f4f4", color: "#111", font: "700 18px Fredoka, sans-serif" });
+    });
+    text("Cosmetics only. Not financial advice.", 195, 560, "500 12px Nunito, sans-serif", "#bdbdbd", "center");
+    if (state.busy) text(state.busy, 195, 590, "600 13px Nunito, sans-serif", "#39FF14", "center");
+    if (window.NeetWallet && NeetWallet.error) text(NeetWallet.error, 195, 616, "500 12px Nunito, sans-serif", "#ffb4b4", "center");
+  }
+
+  function drawSettings() {
+    drawPanel("Settings");
+    button({ id: "mute", label: save.muted ? "Sound off" : "Sound on", x: 70, y: 180, w: 250, h: 56, r: 14, fill: "#f4f4f4", color: "#111", font: "700 20px Fredoka, sans-serif" });
+    button({ id: "quality", label: save.quality === "low" ? "Quality low" : "Quality high", x: 70, y: 256, w: 250, h: 56, r: 14, fill: "#f4f4f4", color: "#111", font: "700 20px Fredoka, sans-serif" });
+    text("Move with the stick or WASD.", 195, 360, "500 14px Nunito, sans-serif", "#d8d8d8", "center");
+    text("Drag to look. One button to act.", 195, 386, "500 14px Nunito, sans-serif", "#d8d8d8", "center");
+    text("Push the stick gently to sneak.", 195, 412, "500 14px Nunito, sans-serif", "#d8d8d8", "center");
   }
 
   function drawPlay() {
-    const lv = state.level;
-    panel(12, 12, 366, 52);
-    text(DAY_LABEL[lv.id] || "Mission", 28, 38, "700 18px Fredoka, sans-serif", "#f5f5f5");
-    text(String(Math.floor(lv.score)), 200, 38, "700 16px Nunito, sans-serif", "#f5f5f5");
-    text("x" + lv.combo, 270, 38, "700 16px Nunito, sans-serif", "#39FF14");
-    addBtn({ x: 330, y: 20, w: 38, h: 36, label: save.muted ? "Off" : "On", action: "mute", fill: "#313131", font: "700 12px Nunito, sans-serif" });
-    ctx.fillStyle = "#333";
-    round(24, 74, 342, 12, 6);
+    const snap = NeetPlay.snapshot();
+    text(snap.objective, 195, 36, "700 16px Fredoka, sans-serif", "#ffffff", "center");
+    if (snap.alert > 0.05) {
+      round(115, 54, 160, 8, 4);
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.fill();
+      round(115, 54, 160 * snap.alert, 8, 4);
+      ctx.fillStyle = "#ff5a4a";
+      ctx.fill();
+    }
+
+    // Minimap
+    const mx = 292, my = 78, mw = 82, mh = 110;
+    round(mx, my, mw, mh, 10);
+    ctx.fillStyle = "rgba(8,8,8,0.62)";
     ctx.fill();
-    ctx.fillStyle = "#39FF14";
-    round(24, 74, 342 * Math.min(1, lv.progress / Math.max(1, lv.goal)), 12, 6);
+    function mapX(x) { return mx + 8 + (x + 7.2) / 15.4 * (mw - 16); }
+    function mapZ(z) { return my + mh - 8 - (z + 4.6) / 17 * (mh - 16); }
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    NeetHouse.rooms.forEach(function (room) {
+      if (snap.player && Math.abs(room.y - snap.player.y) > 1.2 && room.id !== "garden") return;
+      ctx.fillRect(mapX(room.x0), mapZ(room.z1), mapX(room.x1) - mapX(room.x0), mapZ(room.z0) - mapZ(room.z1));
+    });
+    snap.items.forEach(function (item) {
+      ctx.fillStyle = "#39FF14";
+      ctx.beginPath();
+      ctx.arc(mapX(item.x), mapZ(item.z), 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    snap.actors.forEach(function (actor) {
+      ctx.fillStyle = "#ffb15a";
+      ctx.beginPath();
+      ctx.arc(mapX(actor.x), mapZ(actor.z), 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    if (snap.player) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(mapX(snap.player.x), mapZ(snap.player.z), 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    snap.actors.forEach(function (actor) {
+      if (!actor.bubble) return;
+      const p = NeetHouse.project(actor.x, actor.y + 2.05, actor.z);
+      if (!p.visible) return;
+      text(actor.bubble, p.x, p.y, "600 13px Nunito, sans-serif", "#ffffff", "center");
+    });
+
+    // Joystick
+    const jx = 78, jy = 730;
+    ctx.beginPath();
+    ctx.arc(jx, jy, 54, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
     ctx.fill();
-    text(lv.hint || "", 195, 800, "700 14px Nunito, sans-serif", "#f2f2f2", "center");
-    Missions.draw(ctx, lv, state.t);
-    const kind = lv.innerId || lv.dailyId || (lv.inner && (lv.inner.innerId || lv.inner.id)) || lv.id;
-    if (kind === "monday") addBtn({ x: 120, y: 740, w: 150, h: 44, label: "Hold blanket", action: "blanket", fill: "#1a3d1c" });
-    if (kind === "friday" && lv.qi < lv.qs.length && !lv.looking) {
-      lv.qs[lv.qi].a.forEach(function (label, i) {
-        addBtn({ x: 36, y: 560 + i * 58, w: 318, h: 48, label: label, action: "answer", index: i, fill: "#2a2a2a", font: "700 14px Nunito, sans-serif" });
-      });
-    }
-    if (lv.id === "weekend" && lv.choice) {
-      lv.choice.forEach(function (c, i) {
-        addBtn({ x: 40, y: 280 + i * 70, w: 310, h: 56, label: c.name, action: "levelup", pick: c.id });
-      });
-    }
-    if (lv.id === "endless" && lv.rest) {
-      addBtn({ x: 40, y: 360, w: 310, h: 52, label: "Bank the run", action: "bank" });
-      addBtn({ x: 40, y: 430, w: 310, h: 52, label: "Push on", action: "push", fill: "#1a3d1c" });
-    }
+    const kx = state.stick.active ? state.stick.x : jx;
+    const ky = state.stick.active ? state.stick.y : jy;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 24, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    ctx.fill();
+
+    button({
+      id: "act",
+      label: snap.action || "Use",
+      x: 262,
+      y: 698,
+      w: 108,
+      h: 68,
+      r: 22,
+      fill: snap.action ? "#39FF14" : "rgba(255,255,255,0.82)",
+      color: "#071107",
+      font: "700 16px Fredoka, sans-serif",
+    });
   }
 
   function drawResult() {
     const r = state.result;
-    panel(28, 180, 334, 420);
-    text(r.win ? "Stayed in" : "So close", 195, 220, "700 32px Fredoka, sans-serif", "#f5f5f5", "center");
-    if (!r.win) text(r.reason, 195, 258, "700 14px Nunito, sans-serif", "#ddd", "center");
-    text("Score " + r.score, 195, 300, "700 18px Nunito, sans-serif", "#f2f2f2", "center");
-    text("Combo " + r.combo, 195, 328, "700 16px Nunito, sans-serif", "#39FF14", "center");
-    ctx.fillStyle = "#333";
-    round(60, 360, 270, 16, 8);
+    ctx.fillStyle = "rgba(5,5,5,0.55)";
+    ctx.fillRect(0, 0, 390, 844);
+    round(36, 220, 318, 360, 22);
+    ctx.fillStyle = "#121212";
     ctx.fill();
-    ctx.fillStyle = "#39FF14";
-    round(60, 360, 270 * Math.min(1, r.progress / Math.max(1, r.goal)), 16, 8);
-    ctx.fill();
-    text("Best " + r.best + "   Goal " + r.goal, 195, 400, "700 14px Nunito, sans-serif", "#ddd", "center");
-    addBtn({ x: 70, y: 440, w: 250, h: 48, label: "Play again", action: "again" });
-    addBtn({ x: 70, y: 500, w: 250, h: 44, label: "Share", action: "share", fill: "#1a3d1c" });
-    if (r.win && state.mode === "story") addBtn({ x: 70, y: 554, w: 250, h: 44, label: state.dayIndex >= 4 ? "Weekend" : "Next day", action: "nextday", fill: "#595959" });
-    addBtn({ x: 70, y: 610, w: 250, h: 42, label: "Title", action: "title", fill: "#5d5d5d" });
-  }
-
-  function drawUpgrade() {
-    panel(24, 160, 342, 500);
-    text("Pick one", 195, 200, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    const picks = [
-      { id: "score", name: "Soft start", tag: "calm" },
-      { id: "combo", name: "Longer combo", tag: "flow" },
-      { id: "coin", name: "Snack pocket", tag: "loot" },
-    ];
-    picks.forEach(function (p, i) {
-      addBtn({ x: 48, y: 250 + i * 80, w: 294, h: 64, label: p.name, action: "upgrade", pick: p.id });
-    });
-    text("A small chest is waiting after this", 195, 520, "700 14px Nunito, sans-serif", "#ccc", "center");
-  }
-
-  function drawChest() {
-    panel(40, 240, 310, 280);
-    text("Chest open", 195, 290, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    text(state.chestText || "A few coins", 195, 350, "700 16px Nunito, sans-serif", "#39FF14", "center");
-    addBtn({ x: 80, y: 420, w: 230, h: 48, label: "Continue", action: "chestgo" });
-  }
-
-  function drawShop() {
-    text("Blanket shop", 195, 48, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    [["classic", "Classic charcoal", 0], ["galaxy", "Green hour duvet", 40], ["pizza", "Office grey blanket", 70]].forEach(function (it, i) {
-      const y = 120 + i * 110;
-      panel(30, y, 330, 96);
-      text(it[1], 50, y + 36, "700 18px Fredoka, sans-serif", "#f5f5f5");
-      const owned = save.ownedCosmetics.indexOf(it[0]) >= 0;
-      text(owned ? "Owned" : it[2] + " coins", 50, y + 64, "700 14px Nunito, sans-serif", "#dfdfdf");
-      addBtn({ x: 230, y: y + 26, w: 110, h: 44, label: save.cosmetics.blanket === it[0] ? "On" : owned ? "Wear" : "Buy", action: "buy", item: { id: it[0], cost: it[2] }, fill: "#595959" });
-    });
-    addBtn({ x: 70, y: 740, w: 250, h: 48, label: "Back", action: "title", fill: "#5d5d5d" });
-  }
-
-  function drawPremium() {
-    const item = PREMIUM[state.premiumIndex];
-    const col = RARITY[item.rarity];
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 3;
-    round(24, 90, 342, 520, 18);
-    ctx.stroke();
-    text(item.rarity, 195, 120, "700 14px Nunito, sans-serif", col, "center");
-    text(item.name, 195, 430, "700 26px Fredoka, sans-serif", "#f5f5f5", "center");
-    text(item.blurb, 195, 464, "700 14px Nunito, sans-serif", "#ddd", "center");
-    text(item.price + " $NEET", 195, 496, "700 16px Nunito, sans-serif", "#39FF14", "center");
-    World.setSkin(item.kind === "skin" ? item.id : equippedSkin());
-    addBtn({ x: 24, y: 630, w: 70, h: 48, label: "Prev", action: "pprev", fill: "#353535" });
-    addBtn({ x: 296, y: 630, w: 70, h: 48, label: "Next", action: "pnext", fill: "#353535" });
-    const owned = ownsPremium(item.id);
-    if (NeetWallet.paymentsReady()) {
-      addBtn({ x: 110, y: 630, w: 170, h: 48, label: owned ? (save.cosmetics[item.kind] === item.id ? "On" : "Wear") : "Buy", action: "pbuy" });
-    } else {
-      text("Payments stay hidden until the wallet is set", 195, 650, "700 12px Nunito, sans-serif", "#aaa", "center");
-    }
-    addBtn({ x: 70, y: 700, w: 250, h: 44, label: "Back", action: "title", fill: "#5d5d5d" });
-  }
-
-  function drawHolders() {
-    panel(24, 90, 342, 560);
-    text("Holder perks", 195, 130, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    text(NeetWallet.pubkey ? NeetWallet.balance.toFixed(2) + " $NEET" : "Connect a wallet to check", 195, 170, "700 14px Nunito, sans-serif", "#ddd", "center");
-    text("Any amount unlocks the holder badge", 195, 210, "700 13px Nunito, sans-serif", "#ccc", "center");
-    text("100k unlocks Bag holder glow", 195, 234, "700 13px Nunito, sans-serif", "#ccc", "center");
-    text("1M unlocks Legend holder", 195, 258, "700 13px Nunito, sans-serif", "#ccc", "center");
-    if (holderSkinOpen("bagholder")) addBtn({ x: 70, y: 300, w: 250, h: 44, label: "Wear bag holder glow", action: "hskin", skin: "bagholder" });
-    if (holderSkinOpen("deepvault")) addBtn({ x: 70, y: 356, w: 250, h: 44, label: "Wear deep vault", action: "hskin", skin: "deepvault" });
-    addBtn({ x: 70, y: 430, w: 250, h: 44, label: NeetWallet.pubkey ? "Refresh balance" : "Connect wallet", action: "wallet", fill: "#1a3d1c" });
-    addBtn({ x: 70, y: 700, w: 250, h: 44, label: "Back", action: "title", fill: "#5d5d5d" });
-  }
-
-  function drawTip() {
-    panel(24, 120, 342, 520);
-    text("Tip the dev", 195, 170, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    text("Tips are optional and unlock a badge only", 195, 210, "700 13px Nunito, sans-serif", "#ccc", "center");
-    if (NeetWallet.paymentsReady()) {
-      TIPS.forEach(function (tip, i) {
-        addBtn({ x: 60, y: 250 + i * 70, w: 270, h: 54, label: tip.amount + " $NEET  " + tip.badge, action: "dotip", amount: tip.amount, badge: tip.badge });
-      });
-    }
-    addBtn({ x: 70, y: 700, w: 250, h: 44, label: "Back", action: "title", fill: "#5d5d5d" });
-  }
-
-  function drawThanks() {
-    panel(30, 220, 330, 300);
-    text("Thank you, legend", 195, 280, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    text(state.thanks || "Tip confirmed", 195, 340, "700 16px Nunito, sans-serif", "#39FF14", "center");
-    addBtn({ x: 80, y: 420, w: 230, h: 48, label: "Back", action: "title" });
-  }
-
-  function drawReveal() {
-    panel(30, 200, 330, 340);
-    text(state.reveal || "Unlocked", 195, 280, "700 26px Fredoka, sans-serif", "#f5f5f5", "center");
-    text("It is yours", 195, 340, "700 16px Nunito, sans-serif", "#39FF14", "center");
-    addBtn({ x: 80, y: 430, w: 230, h: 48, label: "Nice", action: "premium" });
-  }
-
-  function drawScores() {
-    text("Scores", 195, 48, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    addBtn({ x: 40, y: 80, w: 150, h: 36, label: "Local", action: "scorelocal", fill: "#1e1e1e" });
-    addBtn({ x: 200, y: 80, w: 150, h: 36, label: "Holders", action: "scoreholders", fill: "#143016" });
-    const rows = state.scoreTab === "holders" ? save.holderBoard : save.board;
-    if (state.scoreTab === "holders" && !(window.NeetWallet && NeetWallet.tier())) text("Holder scores need a wallet with $NEET", 195, 160, "700 13px Nunito, sans-serif", "#ccc", "center");
-    (rows || []).slice(0, 8).forEach(function (row, i) {
-      text((i + 1) + "  " + row.name + "  " + row.score, 48, 150 + i * 36, "700 16px Nunito, sans-serif", "#f2f2f2");
-    });
-    addBtn({ x: 70, y: 740, w: 250, h: 44, label: "Back", action: "title", fill: "#5d5d5d" });
-  }
-
-  function drawAwards() {
-    text("Awards", 195, 48, "700 28px Fredoka, sans-serif", "#f5f5f5", "center");
-    [["monday", "Snooze hero"], ["tuesday", "Snack run"], ["wednesday", "Inbox dodge"], ["thursday", "Takeaway secured"], ["friday", "Interview ghost"], ["weekend", "Sofa survivor"]].forEach(function (row, i) {
-      text(row[1], 48, 110 + i * 48, "700 16px Nunito, sans-serif", (save.stars[row[0]] || 0) > 0 ? "#39FF14" : "#848484");
-    });
-    addBtn({ x: 70, y: 740, w: 250, h: 44, label: "Back", action: "title", fill: "#5d5d5d" });
+    text(r.failed ? "Spotted" : "Clear", 195, 270, "700 34px Fredoka, sans-serif", "#f5f5f5", "center");
+    text(r.failed ? r.reason : (DAY_LABEL[r.day] + " done"), 195, 312, "500 15px Nunito, sans-serif", "#d0d0d0", "center");
+    if (!r.failed) text("★".repeat(r.stars) + "☆".repeat(3 - r.stars), 195, 352, "700 28px Fredoka, sans-serif", "#39FF14", "center");
+    text(Math.round(r.time) + "s   par " + r.par + "s", 195, 392, "500 14px Nunito, sans-serif", "#c8c8c8", "center");
+    button({ id: "retry", label: "Retry", x: 70, y: 430, w: 250, h: 52, r: 14, fill: "#39FF14", color: "#071107", font: "700 22px Fredoka, sans-serif" });
+    if (!r.failed && r.day !== "friday") button({ id: "next", label: "Next day", x: 70, y: 494, w: 250, h: 48, r: 14, fill: "#f4f4f4", color: "#111", font: "700 20px Fredoka, sans-serif" });
+    button({ id: "home", label: "Home", x: 70, y: r.failed || r.day === "friday" ? 494 : 552, w: 250, h: 44, r: 14, fill: "#2a2a2a", color: "#f4f4f4", font: "700 18px Fredoka, sans-serif" });
   }
 
   function draw() {
     state.buttons = [];
-    ctx.clearRect(0, 0, W, H);
-    if (state.scene === "title") drawTitle();
-    else if (state.scene === "select") drawSelect();
-    else if (state.scene === "play") drawPlay();
-    else if (state.scene === "result") drawResult();
-    else if (state.scene === "upgrade") drawUpgrade();
-    else if (state.scene === "chest") drawChest();
-    else if (state.scene === "shop") drawShop();
-    else if (state.scene === "premium") drawPremium();
-    else if (state.scene === "holders") drawHolders();
-    else if (state.scene === "tip") drawTip();
-    else if (state.scene === "thanks") drawThanks();
-    else if (state.scene === "reveal") drawReveal();
-    else if (state.scene === "scores") drawScores();
-    else if (state.scene === "awards") drawAwards();
-    drawButtons();
+    ctx.clearRect(0, 0, 390, 844);
+    if (state.scene === "loading") {
+      ctx.fillStyle = "#050505";
+      ctx.fillRect(0, 0, 390, 844);
+      text("NEET", 195, 390, "700 64px Fredoka, sans-serif", "#f5f5f5", "center");
+      text("Opening the house", 195, 450, "500 16px Nunito, sans-serif", "#c8c8c8", "center");
+    } else if (state.scene === "title") {
+      drawTitle();
+      if (state.menu === "root") drawMenu();
+      if (state.menu === "characters") drawCharacters();
+      if (state.menu === "shop") drawShop();
+      if (state.menu === "wallet") drawWallet();
+      if (state.menu === "settings") drawSettings();
+    } else if (state.scene === "play") {
+      drawPlay();
+    } else if (state.scene === "result") {
+      drawResult();
+    }
     if (state.toastT > 0) {
-      panel(40, 100, 310, 40);
-      text(state.toast, 195, 120, "700 14px Nunito, sans-serif", "#f5f5f5", "center");
-    }
-    if (state.busy) {
-      panel(50, 400, 290, 50);
-      text(state.busy, 195, 425, "700 14px Nunito, sans-serif", "#fff", "center");
-    }
-    if (state.fade > 0) {
-      ctx.fillStyle = "rgba(8,8,8," + state.fade + ")";
-      ctx.fillRect(0, 0, W, H);
-    }
-  }
-
-  async function onAction(b) {
-    startAudio();
-    AudioSys.sfx("tap");
-    if (b.action === "mute") {
-      save.muted = !save.muted;
-      AudioSys.setMuted(save.muted);
-      persist();
-    } else if (b.action === "quality") {
-      save.quality = save.quality === "low" ? "high" : "low";
-      World.setQuality(save.quality);
-      persist();
-      resize();
-    } else if (b.action === "play") {
-      state.dayIndex = Math.min(save.storyDay, 4);
-      state.mode = "story";
-      beginLevel(DAYS[state.dayIndex], "story");
-    } else if (b.action === "select") {
-      state.selectIndex = Math.max(0, CHARS.findIndex(function (c) { return c.id === save.selected; }));
-      World.show("bedroom");
-      go("select");
-    } else if (b.action === "shop") { AudioSys.setMood("shop"); World.show("shop"); go("shop"); }
-    else if (b.action === "premium") { AudioSys.setMood("shop"); World.show("shop"); go("premium"); }
-    else if (b.action === "holders") go("holders");
-    else if (b.action === "tip") go("tip");
-    else if (b.action === "scores") { state.scoreTab = "local"; go("scores"); }
-    else if (b.action === "awards") go("awards");
-    else if (b.action === "weekend") beginLevel("weekend", "weekend");
-    else if (b.action === "endless") beginLevel("endless", "endless");
-    else if (b.action === "daily") beginLevel("daily", "daily");
-    else if (b.action === "title") {
-      AudioSys.setMood("menu");
-      AudioSys.setCalm(true);
-      World.show("bedroom");
-      World.setHeroVisible(true);
-      World.setHero(save.selected, "sleep", 0, 0.05, 0.55);
-      go("title");
-    } else if (b.action === "prev") state.selectIndex = (state.selectIndex + CHARS.length - 1) % CHARS.length;
-    else if (b.action === "next") state.selectIndex = (state.selectIndex + 1) % CHARS.length;
-    else if (b.action === "pick") {
-      save.selected = CHARS[state.selectIndex].id;
-      persist();
-    } else if (b.action === "again") beginLevel(state.level.id === "daily" ? "daily" : state.level.id, state.mode);
-    else if (b.action === "nextday") {
-      if (state.dayIndex >= 4) beginLevel("weekend", "story");
-      else {
-        state.dayIndex += 1;
-        beginLevel(DAYS[state.dayIndex], "story");
-      }
-    } else if (b.action === "upgrade") {
-      save.upgrades = (save.upgrades || []).concat([b.pick]).slice(-6);
-      if (b.pick === "coin") save.coins += 6;
-      persist();
-      const roll = Math.random();
-      const gain = roll > 0.92 ? 40 : roll > 0.7 ? 16 : 8;
-      save.coins += gain;
-      state.chestText = gain >= 40 ? "A rare pile of " + gain + " coins" : gain + " coins";
-      persist();
-      AudioSys.sfx("reveal");
-      go("chest");
-    } else if (b.action === "chestgo") go("result");
-    else if (b.action === "buy") {
-      const it = b.item;
-      if (save.ownedCosmetics.indexOf(it.id) >= 0) save.cosmetics.blanket = it.id;
-      else if (save.coins >= it.cost) {
-        save.coins -= it.cost;
-        save.ownedCosmetics.push(it.id);
-        save.cosmetics.blanket = it.id;
-      } else toast("Not enough coins");
-      persist();
-    } else if (b.action === "pprev") state.premiumIndex = (state.premiumIndex + PREMIUM.length - 1) % PREMIUM.length;
-    else if (b.action === "pnext") state.premiumIndex = (state.premiumIndex + 1) % PREMIUM.length;
-    else if (b.action === "pbuy") await buyPremium();
-    else if (b.action === "wallet") await connectWallet();
-    else if (b.action === "hskin") {
-      save.cosmetics.skin = b.skin;
-      persist();
-      World.setSkin(b.skin);
-      AudioSys.sfx("holder");
-    } else if (b.action === "dotip") await doTip(b.amount, b.badge);
-    else if (b.action === "levelup") Missions.chooseUpgrade(state.level, b.pick);
-    else if (b.action === "bank") Missions.continueEndless(state.level, true);
-    else if (b.action === "push") Missions.continueEndless(state.level, false);
-    else if (b.action === "scorelocal") state.scoreTab = "local";
-    else if (b.action === "scoreholders") state.scoreTab = "holders";
-    else if (b.action === "share") shareResult();
-    else if (b.action === "answer") state.answer = b.index;
-  }
-
-  async function connectWallet() {
-    state.busy = "Connecting";
-    const ok = await NeetWallet.connect();
-    state.busy = "";
-    if (!ok) toast(NeetWallet.error || "Wallet not connected");
-    else {
-      toast(NeetWallet.tier() ? NeetWallet.tier().label : "Wallet connected");
-      if (NeetWallet.tier()) AudioSys.sfx("holder");
-    }
-  }
-
-  async function buyPremium() {
-    const item = PREMIUM[state.premiumIndex];
-    if (ownsPremium(item.id)) {
-      save.cosmetics[item.kind] = item.id;
-      persist();
-      World.setSkin(equippedSkin());
-      AudioSys.sfx("equip");
-      return;
-    }
-    if (!NeetWallet.pubkey) {
-      toast("Connect a wallet first");
-      return;
-    }
-    state.busy = "Approve in your wallet";
-    try {
-      await NeetWallet.pay(item.price);
-      walletRecord().items.push(item.id);
-      save.cosmetics[item.kind] = item.id;
-      persist();
-      state.reveal = item.name;
-      AudioSys.sfx("reveal");
-      if (navigator.vibrate) navigator.vibrate([20, 40, 30]);
-      go("reveal");
-    } catch (err) {
-      toast(err.message || "Purchase not confirmed");
-    }
-    state.busy = "";
-  }
-
-  async function doTip(amount, badge) {
-    if (!NeetWallet.pubkey) {
-      toast("Connect a wallet first");
-      return;
-    }
-    state.busy = "Approve in your wallet";
-    try {
-      await NeetWallet.pay(amount);
-      const rec = walletRecord();
-      if (rec.tips.indexOf(badge) < 0) rec.tips.push(badge);
-      save.tipBadges[NeetWallet.pubkey] = rec.tips;
-      persist();
-      state.thanks = badge + " badge unlocked";
-      AudioSys.sfx("tip");
-      go("thanks");
-    } catch (err) {
-      toast(err.message || "Tip not confirmed");
-    }
-    state.busy = "";
-  }
-
-  function shareResult() {
-    const r = state.result;
-    const c = document.createElement("canvas");
-    c.width = 720;
-    c.height = 1280;
-    const g = c.getContext("2d");
-    g.fillStyle = "#080808";
-    g.fillRect(0, 0, 720, 1280);
-    g.fillStyle = "#f2f2f2";
-    g.font = "700 92px sans-serif";
-    g.textAlign = "center";
-    g.fillText("NEET", 360, 220);
-    g.fillStyle = "#39FF14";
-    g.font = "700 36px sans-serif";
-    g.fillText("Score " + r.score, 360, 420);
-    g.fillStyle = "#ddd";
-    g.fillText("Combo " + r.combo, 360, 480);
-    g.fillText(charById(save.selected).name, 360, 540);
-    g.font = "400 24px sans-serif";
-    g.fillText(location.href, 360, 1100);
-    state.shareUrl = c.toDataURL("image/png");
-    if (navigator.share) {
-      c.toBlob(function (blob) {
-        const file = new File([blob], "neet-score.png", { type: "image/png" });
-        navigator.share({ title: "NEET", text: "Score " + r.score, files: [file] }).catch(function () {});
-      });
-    } else {
-      const a = document.createElement("a");
-      a.href = state.shareUrl;
-      a.download = "neet-score.png";
-      a.click();
+      round(40, 760, 310, 42, 12);
+      ctx.fillStyle = "rgba(0,0,0,0.72)";
+      ctx.fill();
+      text(state.toast, 195, 781, "600 13px Nunito, sans-serif", "#fff", "center");
     }
   }
 
   function canvasPoint(ev) {
     const rect = canvas.getBoundingClientRect();
-    return { x: ((ev.clientX - rect.left) / rect.width) * W, y: ((ev.clientY - rect.top) / rect.height) * H };
+    const src = ev.touches && ev.touches[0] ? ev.touches[0] : (ev.changedTouches && ev.changedTouches[0] ? ev.changedTouches[0] : ev);
+    return {
+      x: (src.clientX - rect.left) / rect.width * 390,
+      y: (src.clientY - rect.top) / rect.height * 844,
+      id: src.identifier == null ? "mouse" : src.identifier,
+    };
   }
 
   function hitButton(p) {
@@ -727,134 +482,263 @@
     return null;
   }
 
-  function bind() {
-    let start = null;
-    canvas.addEventListener("pointerdown", function (ev) {
-      ev.preventDefault();
-      startAudio();
-      const p = canvasPoint(ev);
-      state.pointer.down = true;
-      state.hold = true;
-      start = p;
-      state.drag = p;
-      const b = hitButton(p);
-      if (b && b.action === "blanket") state.hold = true;
-    });
-    canvas.addEventListener("pointermove", function (ev) {
-      if (!state.pointer.down) return;
-      state.drag = canvasPoint(ev);
-    });
-    canvas.addEventListener("pointerup", function (ev) {
-      const p = canvasPoint(ev);
-      const b = hitButton(p);
-      state.pointer.down = false;
-      state.hold = false;
-      if (b) {
-        onAction(b);
-        start = null;
+  async function connectWallet() {
+    state.busy = "Connecting";
+    const ok = await NeetWallet.connect();
+    state.busy = "";
+    if (ok) {
+      toast("Wallet connected");
+      if (NeetWallet.balance > 0) AudioSys.sfx("holder");
+    }
+  }
+
+  async function buyPremium(id) {
+    const item = PREMIUM.find(function (p) { return p.id === id; });
+    if (!item) return;
+    if (ownsPremium(id)) {
+      save.cosmetics.skin = item.kind === "skin" ? id : save.cosmetics.skin;
+      persist();
+      toast("Already owned");
+      return;
+    }
+    if (!NeetWallet.pubkey) {
+      toast("Connect a wallet in Wallet");
+      return;
+    }
+    try {
+      state.busy = "Approve the transfer";
+      await NeetWallet.pay(item.price);
+      walletRecord().items.push(id);
+      if (item.kind === "skin") save.cosmetics.skin = id;
+      if (item.kind === "trail") save.cosmetics.trail = id;
+      persist();
+      AudioSys.sfx("reveal");
+      toast(item.name + " unlocked");
+    } catch (err) {
+      toast(err.message || "Purchase cancelled");
+    }
+    state.busy = "";
+  }
+
+  async function doTip(amount) {
+    if (!NeetWallet.pubkey) {
+      toast("Connect a wallet first");
+      return;
+    }
+    try {
+      state.busy = "Approve the tip";
+      await NeetWallet.pay(amount);
+      const tip = TIPS.find(function (t) { return t.amount === amount; });
+      if (tip) save.tipBadges[tip.badge] = true;
+      persist();
+      AudioSys.sfx("tip");
+      toast("Thank you");
+    } catch (err) {
+      toast(err.message || "Tip cancelled");
+    }
+    state.busy = "";
+  }
+
+  function onAction(b) {
+    startAudio();
+    if (b.id === "play") beginLevel(nextDay());
+    else if (b.id.indexOf("day-") === 0) beginLevel(b.id.slice(4));
+    else if (b.id === "menu") state.menu = "root";
+    else if (b.id === "close") state.menu = "";
+    else if (b.id === "back") state.menu = "root";
+    else if (b.id === "characters" || b.id === "shop" || b.id === "wallet" || b.id === "settings") state.menu = b.id;
+    else if (b.id.indexOf("pick-") === 0) {
+      save.selected = b.id.slice(5);
+      persist();
+      AudioSys.sfx("equip");
+    } else if (b.id.indexOf("buy-") === 0) {
+      const item = SHOP.find(function (s) { return s.id === b.id.slice(4); });
+      if (!item) return;
+      if (save.owned.indexOf(item.id) >= 0) return;
+      if (save.coins < item.price) { toast("Not enough coins"); return; }
+      save.coins -= item.price;
+      save.owned.push(item.id);
+      persist();
+      AudioSys.sfx("coin");
+    } else if (b.id.indexOf("prem-") === 0) buyPremium(b.id.slice(5));
+    else if (b.id === "connect") connectWallet();
+    else if (b.id.indexOf("tip-") === 0) doTip(Number(b.id.slice(4)));
+    else if (b.id === "mute") {
+      save.muted = !save.muted;
+      AudioSys.setMuted(save.muted);
+      persist();
+    } else if (b.id === "quality") {
+      save.quality = save.quality === "low" ? "high" : "low";
+      NeetHouse.setQuality(save.quality);
+      persist();
+      resize();
+    } else if (b.id === "act") state.actionQueued = true;
+    else if (b.id === "retry") beginLevel(state.result.day);
+    else if (b.id === "next") {
+      const i = DAYS.indexOf(state.result.day);
+      beginLevel(DAYS[Math.min(DAYS.length - 1, i + 1)]);
+    } else if (b.id === "home") {
+      NeetPlay.stop();
+      state.scene = "title";
+      state.menu = "";
+      AudioSys.setMood("menu");
+    }
+  }
+
+  function pointerDown(ev) {
+    ev.preventDefault();
+    const points = ev.changedTouches ? Array.from(ev.changedTouches) : [ev];
+    points.forEach(function (touch) {
+      const p = canvasPoint(touch.identifier == null ? ev : { changedTouches: [touch] });
+      const btn = hitButton(p);
+      if (btn && btn.id !== "act") {
+        onAction(btn);
         return;
       }
-      if (start && state.scene === "play") {
-        const dx = p.x - start.x;
-        const dy = p.y - start.y;
-        if (Math.hypot(dx, dy) > 28) {
-          if (Math.abs(dx) > Math.abs(dy)) state.swipe = dx > 0 ? "right" : "left";
-          else state.swipe = dy > 0 ? "down" : "up";
-        } else state.tap = { x: p.x, y: p.y };
+      if (btn && btn.id === "act") {
+        state.actionQueued = true;
+        return;
       }
-      start = null;
+      if (state.scene !== "play") return;
+      if (p.x < 170 && p.y > 620) {
+        state.stick.active = true;
+        state.stick.id = p.id;
+        state.stick.ox = 78;
+        state.stick.oy = 730;
+        state.stick.x = p.x;
+        state.stick.y = p.y;
+      } else {
+        state.look.active = true;
+        state.look.id = p.id;
+        state.look.x = p.x;
+        state.look.y = p.y;
+      }
     });
+  }
+
+  function pointerMove(ev) {
+    ev.preventDefault();
+    const points = ev.changedTouches ? Array.from(ev.changedTouches) : (state.look.active || state.stick.active ? [ev] : []);
+    points.forEach(function (touch) {
+      const p = canvasPoint(touch.identifier == null ? ev : { changedTouches: [touch] });
+      if (state.stick.active && p.id === state.stick.id) {
+        let dx = p.x - state.stick.ox;
+        let dy = p.y - state.stick.oy;
+        const len = Math.sqrt(dx * dx + dy * dy) || 1;
+        const max = 46;
+        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+        state.stick.x = state.stick.ox + dx;
+        state.stick.y = state.stick.oy + dy;
+      } else if (state.look.active && p.id === state.look.id) {
+        state.lookX += p.x - state.look.x;
+        state.lookY += p.y - state.look.y;
+        state.look.x = p.x;
+        state.look.y = p.y;
+      }
+    });
+  }
+
+  function pointerUp(ev) {
+    const points = ev.changedTouches ? Array.from(ev.changedTouches) : [ev];
+    points.forEach(function (touch) {
+      const id = touch.identifier == null ? "mouse" : touch.identifier;
+      if (state.stick.id === id) {
+        state.stick.active = false;
+        state.stick.id = null;
+      }
+      if (state.look.id === id) {
+        state.look.active = false;
+        state.look.id = null;
+      }
+    });
+  }
+
+  function bind() {
+    canvas.addEventListener("pointerdown", pointerDown);
+    canvas.addEventListener("pointermove", pointerMove);
+    window.addEventListener("pointerup", pointerUp);
     window.addEventListener("keydown", function (ev) {
-      startAudio();
-      if (ev.key === "ArrowLeft") state.swipe = "left";
-      if (ev.key === "ArrowRight") state.swipe = "right";
-      if (ev.key === "ArrowUp") state.swipe = "up";
-      if (ev.key === "ArrowDown") state.swipe = "down";
-      if (ev.key === " ") state.tap = { x: 195, y: 640 };
+      state.keys[ev.key.toLowerCase()] = true;
+      if (ev.key.toLowerCase() === "e" && state.scene === "play") state.actionQueued = true;
     });
+    window.addEventListener("keyup", function (ev) { state.keys[ev.key.toLowerCase()] = false; });
     window.addEventListener("resize", resize);
+  }
+
+  function inputState() {
+    let moveX = 0;
+    let moveZ = 0;
+    if (state.stick.active) {
+      moveX = (state.stick.x - state.stick.ox) / 46;
+      moveZ = -(state.stick.y - state.stick.oy) / 46;
+    }
+    if (state.keys.a || state.keys.arrowleft) moveX -= 1;
+    if (state.keys.d || state.keys.arrowright) moveX += 1;
+    if (state.keys.w || state.keys.arrowup) moveZ += 1;
+    if (state.keys.s || state.keys.arrowdown) moveZ -= 1;
+    const lookX = state.lookX;
+    const lookY = state.lookY;
+    state.lookX = 0;
+    state.lookY = 0;
+    return { moveX: moveX, moveZ: moveZ, lookX: lookX, lookY: lookY, sprint: !!state.keys.shift };
+  }
+
+  function showTitleWorld() {
+    if (!window.NeetHouse || !NeetHouse.camera) return;
+    NeetHouse.camera.position.set(-3.15, 4.35, 1.35);
+    NeetHouse.camera.lookAt(-4.35, 2.95, -2.15);
   }
 
   function update(dt) {
     state.t += dt;
     if (state.toastT > 0) state.toastT -= dt;
-    if (state.fadeDir === 1) {
-      state.fade = Math.min(1, state.fade + dt * 8);
-      if (state.fade >= 1) {
-        state.scene = state.pending;
-        state.pending = null;
-        state.fadeDir = -1;
+    if (state.scene === "title" || state.scene === "loading") showTitleWorld();
+    if (state.scene === "play" && window.NeetPlay) {
+      NeetPlay.update(dt, inputState());
+      if (state.actionQueued) {
+        state.actionQueued = false;
+        NeetPlay.use();
       }
-    } else if (state.fadeDir === -1) {
-      state.fade = Math.max(0, state.fade - dt * 8);
-      if (state.fade <= 0) state.fadeDir = 0;
+      if (NeetPlay.done) endLevel();
     }
-    if (state.scene === "play" && state.level) {
-      if (!state.level.done) {
-        const input = {
-          tap: state.tap,
-          x: state.tap ? state.tap.x : (state.drag ? state.drag.x : 0),
-          y: state.tap ? state.tap.y : (state.drag ? state.drag.y : 0),
-          swipe: state.swipe,
-          hold: state.hold,
-          answer: state.answer,
-          drag: state.pointer.down ? state.drag : null,
-        };
-        if (state.level.id === "weekend" || (state.level.inner && state.level.inner.id === "weekend")) {
-          input.x = state.drag ? state.drag.x : input.x;
-          input.y = state.drag ? state.drag.y : input.y;
-        }
-        Missions.update(state.level, dt, input);
-        const room = state.level.room || (state.level.inner && state.level.inner.room);
-        if (room) World.show(room);
-      }
-      if (state.level.done) endLevel();
-    }
-    state.tap = false;
-    state.swipe = null;
-    state.answer = null;
-    World.update(dt, state.t);
+    if (window.NeetHouse && NeetHouse.ready) NeetHouse.render();
   }
 
   function loop(ts) {
-    if (!state.last) state.last = ts;
-    const dt = Math.min(0.033, (ts - state.last) / 1000);
+    const dt = Math.min(0.05, (ts - state.last) / 1000 || 0.016);
     state.last = ts;
     update(dt);
-    World.render();
     draw();
     requestAnimationFrame(loop);
   }
 
-  function boot() {
-    resize();
-    World.init(worldCanvas);
-    World.setQuality(save.quality || "high");
-    World.show("bedroom");
-    World.setHero(save.selected, "sleep", 0, 0.05, 0.55);
-    World.setSkin(equippedSkin());
+  async function boot() {
     resize();
     bind();
     AudioSys.setMuted(save.muted);
-    checkUnlocks();
-    const fontsReady = document.fonts && document.fonts.load
-      ? Promise.all([
-          document.fonts.load("italic 13px 'Space Mono'"),
-          document.fonts.load("700 16px Nunito"),
-          document.fonts.load("700 28px Fredoka"),
-        ]).catch(function () {})
-      : Promise.resolve();
-    fontsReady.then(function () { requestAnimationFrame(loop); });
+    requestAnimationFrame(loop);
+    try {
+      await NeetHouse.load();
+      NeetHouse.setQuality(save.quality);
+      NeetHouse.setDecor({ plant: save.owned.indexOf("plant") >= 0, lamp: save.owned.indexOf("lamp") >= 0 });
+      resize();
+      state.scene = "title";
+      AudioSys.setMood("menu");
+    } catch (err) {
+      console.error(err);
+      state.scene = "title";
+      toast("The house failed to open");
+    }
   }
 
   window.NEET = {
     state: state,
     save: save,
-    beginLevel: beginLevel,
-    persist: persist,
+    start: beginLevel,
+    play: function () { return window.NeetPlay; },
+    house: function () { return window.NeetHouse; },
   };
   window.ProofOfNap = window.NEET;
 
-  if (window.THREE) boot();
-  else window.addEventListener("three-ready", boot);
+  boot();
 })();

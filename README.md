@@ -2,31 +2,35 @@
 
 A fan game about staying in for a whole unemployed week.
 
-The title is NEET, with Not in Employment, Education, or Training underneath. Game coins are fictional treats for the blanket shop. Optional wallet features can read a $NEET balance and let a player tip or buy cosmetics. There are no prizes for scores. This is a fan game. It is not affiliated with the $NEET team. It is not financial advice. Cosmetics only.
+The title is NEET, with Not in Employment, Education, or Training underneath. You walk a family house in third person across five days, Monday to Friday. Optional wallet features can read a $NEET balance and let a player tip or buy cosmetics. There are no prizes for scores. This is a fan game. It is not affiliated with the $NEET team. It is not financial advice. Cosmetics only.
 
 ## Play
 
 Open `index.html` through a local server or any static host, including GitHub Pages. The game is built for portrait phones and also works with mouse and keyboard.
 
-Tap once to start the music. Use the On or Off button to mute.
+On a phone, use the stick to move, drag to look and the one action button to hide or use whatever is in front of you. Push the stick gently to sneak. On a keyboard, use WASD, drag to look and E to act. Hold Shift to hurry.
+
+Tap once to start the music. Mute lives in Settings.
+
+## Missions
+
+- Monday. Turn off the alarms hidden around the bedroom, then get back into bed before Mum notices.
+- Tuesday. Sneak downstairs, avoid Mum and the noisy stairs, raid the fridge and get back to bed.
+- Wednesday. Hide the laptop, shoes and CV, then stay out of sight while the job centre visitor looks around.
+- Thursday. Reach the front door before Dad, then sneak the takeaway back upstairs.
+- Friday. Slip out through the garden gate before the interview.
 
 ## Upload
 
 Zip the contents of this folder so `index.html` sits at the root of the zip. Paths are relative, so the same build works on itch.io, Game Jolt and GitHub Pages.
 
-## Missions
-
-- Monday, Snooze Hero. Tap pulses on the beat and hold the blanket.
-- Tuesday, Midnight Snack Run. Swipe to change lane, hop or slide.
-- Wednesday, Notification Swipe. Swipe left to bin and right to keep.
-- Thursday, Takeaway Dash. Jump, slide, grab the bag and sneak back.
-- Friday, Interview Escape. Answer, then move while they write.
-- Weekend, Sofa Survivor. Drag to move and survive interruptions.
-- Endless and Daily remix those missions.
-
 ## Wallet
 
 Connect wallet is optional. The game stays playable without it. Holder checks only read a balance. Tips and cosmetic buys ask the wallet to approve a $NEET transfer. The game never asks for a seed phrase or a private key.
+
+## Credits
+
+Furniture models are from the Kenney Furniture Kit, released as CC0 by Kenney. Character models are Quaternius animated people, also CC0, from the public glTF sets used for Male Casual, Female Casual, Male Shirt and Male Suit.
 
 ## Fonts
 

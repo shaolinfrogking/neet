@@ -1,6 +1,10 @@
 import * as THREE from "./vendor/three.module.min.js";
+import { GLTFLoader } from "./vendor/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "./vendor/utils/SkeletonUtils.js";
 
 window.THREE = THREE;
+window.GLTFLoader = GLTFLoader;
+window.cloneSkinned = cloneSkinned;
 
 function loadScript(src) {
   return new Promise(function (resolve, reject) {
@@ -17,8 +21,8 @@ const files = [
   "./js/vendor/solana-web3.iife.min.js",
   "./js/audio.js",
   "./js/wallet.js",
-  "./js/world.js",
-  "./js/missions.js",
+  "./js/house.js",
+  "./js/play.js",
   "./js/game.js",
 ];
 
