@@ -6,9 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#050505">
-  <meta name="description" content="NEET is a fan game about surviving one unemployed week with fictional NEET coins. Not official and not endorsed by any real coin project.">
+  <meta name="description" content="NEET is a fan game about staying in for a whole week. Not official and not endorsed by any project.">
   <meta property="og:title" content="NEET">
-  <meta property="og:image" content="/og.jpg">
+  <meta property="og:image" content="og.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -19,10 +19,9 @@
 </head>
 <body>
   <div id="stage">
+    <canvas id="world" aria-hidden="true"></canvas>
     <canvas id="game" aria-label="NEET game"></canvas>
   </div>
-  <script src="js/audio.js"></script>
-  <script src="js/art.js"></script>
-  <script src="js/game.js"></script>
+  <script type="module" src="js/boot.js"></script>
 </body>
 </html>

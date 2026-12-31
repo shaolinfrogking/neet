@@ -1604,5 +1604,114 @@
     ctx.restore();
   };
 
+  Art.RARITY = {
+    Common: { color: "#c8c8c8", glow: "rgba(200,200,200,0.35)", frame: "#8a8a8a" },
+    Rare: { color: "#39FF14", glow: "rgba(57,255,20,0.4)", frame: "#2E7D32" },
+    Epic: { color: "#e8ffe0", glow: "rgba(57,255,20,0.55)", frame: "#39FF14" },
+    Legendary: { color: "#f4fff0", glow: "rgba(180,255,140,0.7)", frame: "#d8ffd0" },
+    Holder: { color: "#39FF14", glow: "rgba(57,255,20,0.5)", frame: "#b7ff9a" },
+  };
+
+  Art.drawAura = function (ctx, x, y, scale, t, kind) {
+    if (!kind) return;
+    ctx.save();
+    const pulse = 0.72 + Math.sin(t * 3.2) * 0.12;
+    const r = 46 * scale * pulse;
+    const g = ctx.createRadialGradient(x, y + 8 * scale, 8, x, y + 8 * scale, r);
+    if (kind === "legend") {
+      g.addColorStop(0, "rgba(220,255,200,0.38)");
+      g.addColorStop(0.55, "rgba(57,255,20,0.16)");
+      g.addColorStop(1, "rgba(57,255,20,0)");
+    } else {
+      g.addColorStop(0, "rgba(57,255,20,0.28)");
+      g.addColorStop(1, "rgba(57,255,20,0)");
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y + 10 * scale, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = kind === "legend" ? "rgba(230,255,210,0.7)" : "rgba(57,255,20,0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 58 * scale, 28 * scale, 8 * scale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  Art.drawSkinFx = function (ctx, x, y, scale, t, skin) {
+    if (!skin || skin === "none") return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    if (skin === "greenglow" || skin === "bagholder") {
+      ctx.strokeStyle = "rgba(57,255,20," + (0.45 + Math.sin(t * 4) * 0.2) + ")";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 34, 46, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (skin === "holochart" || skin === "legendnap" || skin === "diamondvault") {
+      ctx.globalAlpha = 0.28;
+      for (let i = 0; i < 5; i++) {
+        const yy = -20 + ((t * 40 + i * 16) % 80);
+        ctx.fillStyle = i % 2 ? "#39FF14" : "#f2f2f2";
+        ctx.fillRect(-28, yy, 56, 2);
+      }
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = skin === "legendnap" || skin === "diamondvault" ? "#eaffea" : "#39FF14";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 8, 40 + Math.sin(t * 5) * 2, t, t + Math.PI * 1.4);
+      ctx.stroke();
+    }
+    if (skin === "legendnap" || skin === "diamondvault") {
+      ctx.fillStyle = "#39FF14";
+      for (let i = 0; i < 6; i++) {
+        const a = t * 1.8 + i;
+        ctx.globalAlpha = 0.55 + Math.sin(t * 6 + i) * 0.3;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 36, 10 + Math.sin(a * 1.3) * 28, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  };
+
+  Art.holderBadge = function (ctx, x, y, t, label) {
+    const w = 168;
+    const h = 28;
+    ctx.save();
+    const shine = (Math.sin(t * 3) + 1) * 0.5;
+    Art.fillRound(ctx, x - w / 2, y - h / 2, w, h, 8, "#102010");
+    ctx.strokeStyle = "#39FF14";
+    ctx.lineWidth = 2;
+    rr(ctx, x - w / 2, y - h / 2, w, h, 8);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(57,255,20," + (0.12 + shine * 0.18) + ")";
+    ctx.fillRect(x - w / 2 + 8 + shine * 90, y - h / 2 + 3, 18, h - 6);
+    Art.text(ctx, label || "Verified NEET Holder", x, y, "700 11px Nunito, sans-serif", "#d8ffd0", "center");
+    ctx.restore();
+  };
+
+  Art.rarityFrame = function (ctx, x, y, w, h, rarity, t) {
+    const r = Art.RARITY[rarity] || Art.RARITY.Common;
+    ctx.save();
+    ctx.shadowColor = r.glow;
+    ctx.shadowBlur = 16;
+    Art.fillRound(ctx, x, y, w, h, 16, "rgba(12,12,12,0.94)");
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = r.frame;
+    ctx.lineWidth = rarity === "Legendary" ? 3 : 2;
+    rr(ctx, x, y, w, h, 16);
+    ctx.stroke();
+    const sweep = ((t * 80) % (w + 40)) - 20;
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = r.color;
+    ctx.fillRect(x + sweep, y + 8, 16, h - 16);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    return r;
+  };
+
   global.Art = Art;
 })(window);
