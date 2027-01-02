@@ -30,7 +30,7 @@ Connect wallet is optional. The game stays playable without it. Holder checks on
 
 ## Credits
 
-Furniture models are from the Kenney Furniture Kit, released as CC0 by Kenney. Character models are Quaternius animated people, also CC0, from the public glTF sets used for Male Casual, Female Casual, Male Shirt and Male Suit.
+Furniture models are from the Kenney Furniture Kit, released as CC0 by Kenney. Extra props include Quaternius pizza, drinks, closet, books and carpet pieces, also CC0. Characters use Quaternius Universal Base Characters, Universal Animation Library and hairstyles, all CC0. Fitted hoodies, tees, joggers and shoes are generated on those rigs for this game. Wallpaper, floor, poster and clutter textures are original canvas drawings.
 
 ## Fonts
 

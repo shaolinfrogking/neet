@@ -5,12 +5,12 @@
   const DAY_SHORT = { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri" };
   const DAY_LABEL = { monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday" };
   const CHARS = [
-    { id: "pip", name: "Pip", title: "Blanket Philosopher", tint: 0xc4b49a, unlock: "Ready from the start" },
-    { id: "rin", name: "Rin", title: "Night Owl", tint: 0x8ea0b8, unlock: "Clear Monday" },
-    { id: "biscuit", name: "Biscuit", title: "Snack Legend", tint: 0xd08a4c, unlock: "Clear Tuesday" },
-    { id: "juno", name: "Juno", title: "Takeaway Poet", tint: 0x8d6aa8, unlock: "Clear Wednesday" },
-    { id: "moss", name: "Moss", title: "Interview Ghost", tint: 0x6f9a62, unlock: "Clear Thursday" },
-    { id: "kite", name: "Kite", title: "Long Stay", tint: 0x4d4d4d, unlock: "Finish Friday" },
+    { id: "pip", name: "Pip", title: "Blanket Philosopher", hoodie: 0x4a4e55, pants: 0x2a2e34, hair: 0x1a120e, style: "curtains", sleeves: "long", unlock: "Ready from the start" },
+    { id: "rin", name: "Rin", title: "Night Owl", hoodie: 0x243044, pants: 0x1c222c, hair: 0x121214, style: "crop", sleeves: "long", unlock: "Clear Monday" },
+    { id: "biscuit", name: "Biscuit", title: "Snack Legend", hoodie: 0x3d5c48, pants: 0x243028, hair: 0x2a1b12, style: "fringe", sleeves: "long", unlock: "Clear Tuesday" },
+    { id: "juno", name: "Juno", title: "Takeaway Poet", hoodie: 0xd8c7b0, pants: 0x3a3e46, hair: 0x3a2a1c, style: "curtains", sleeves: "short", unlock: "Clear Wednesday" },
+    { id: "moss", name: "Moss", title: "Interview Ghost", hoodie: 0x2c3a52, pants: 0x22262e, hair: 0x0f0f10, style: "crop", sleeves: "short", unlock: "Clear Thursday" },
+    { id: "kite", name: "Kite", title: "Long Stay", hoodie: 0x2a2a2a, pants: 0x1a1a1a, hair: 0x24180f, style: "fringe", sleeves: "long", unlock: "Finish Friday" },
   ];
   const SHOP = [
     { id: "plant", name: "Bedroom plant", price: 40, blurb: "A bit of green by the wardrobe." },
@@ -32,6 +32,10 @@
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
 
+  const STICK_BASE = 56;
+  const STICK_KNOB = 22;
+  const STICK_TRAVEL = 32;
+
   const state = {
     scene: "loading",
     menu: "",
@@ -42,8 +46,10 @@
     toastT: 0,
     busy: "",
     result: null,
-    stick: { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 },
-    look: { active: false, id: null, x: 0, y: 0 },
+    stick: { active: false, pointerId: null, ox: 0, oy: 0, x: 0, y: 0, tx: 0, tz: 0, sx: 0, sz: 0, stamp: 0, spring: 0, springAt: 0, springX: 0, springY: 0 },
+    look: { pointerId: null, x: 0, y: 0 },
+    actPointer: null,
+    pointersDown: {},
     keys: {},
     lookX: 0,
     lookY: 0,
@@ -88,7 +94,11 @@
   }
 
   function persist() { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
-  function toast(msg) { state.toast = msg; state.toastT = 2.4; }
+  function toast(msg) {
+    if (state.scene === "play") return;
+    state.toast = msg;
+    state.toastT = 2.4;
+  }
   function charById(id) { return CHARS.find(function (c) { return c.id === id; }) || CHARS[0]; }
 
   function walletRecord() {
@@ -151,8 +161,17 @@
     state.scene = "play";
     state.menu = "";
     state.result = null;
+    state.toastT = 0;
+    state.toast = "";
+    resetStick();
+    state.stick.sx = 0;
+    state.stick.sz = 0;
+    state.stick.stamp = 0;
+    state.look.pointerId = null;
+    state.actPointer = null;
+    state.pointersDown = {};
     const hero = charById(save.selected);
-    NeetPlay.start(day, { tint: hero.tint });
+    NeetPlay.start(day, { hoodie: hero.hoodie, pants: hero.pants, hair: hero.hair, style: hero.style, sleeves: hero.sleeves });
     NeetHouse.setDecor({ plant: save.owned.indexOf("plant") >= 0, lamp: save.owned.indexOf("lamp") >= 0 });
     startAudio();
   }
@@ -393,17 +412,24 @@
       text(actor.bubble, p.x, p.y, "600 13px Nunito, sans-serif", "#ffffff", "center");
     });
 
-    // Joystick
-    const jx = 78, jy = 730;
+    settleStick(performance.now());
+    const stickLive = state.stick.active || state.stick.spring > 0.02;
+    const jx = stickLive ? state.stick.ox : 78;
+    const jy = stickLive ? state.stick.oy : 730;
     ctx.beginPath();
-    ctx.arc(jx, jy, 54, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.arc(jx, jy, STICK_BASE, 0, Math.PI * 2);
+    ctx.fillStyle = stickLive ? "rgba(18,18,22,0.42)" : "rgba(18,18,22,0.28)";
     ctx.fill();
-    const kx = state.stick.active ? state.stick.x : jx;
-    const ky = state.stick.active ? state.stick.y : jy;
     ctx.beginPath();
-    ctx.arc(kx, ky, 24, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.82)";
+    ctx.arc(jx, jy, STICK_BASE, 0, Math.PI * 2);
+    ctx.strokeStyle = stickLive ? "rgba(255,255,255,0.72)" : "rgba(255,255,255,0.38)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    const kx = stickLive ? state.stick.x : jx;
+    const ky = stickLive ? state.stick.y : jy;
+    ctx.beginPath();
+    ctx.arc(kx, ky, STICK_KNOB, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
     ctx.fill();
 
     button({
@@ -456,7 +482,11 @@
     } else if (state.scene === "result") {
       drawResult();
     }
-    if (state.toastT > 0) {
+    if (state.scene === "play") {
+      state.toastT = 0;
+      state.toast = "";
+    }
+    if (state.toastT > 0 && state.scene !== "play") {
       round(40, 760, 310, 42, 12);
       ctx.fillStyle = "rgba(0,0,0,0.72)";
       ctx.fill();
@@ -466,12 +496,85 @@
 
   function canvasPoint(ev) {
     const rect = canvas.getBoundingClientRect();
-    const src = ev.touches && ev.touches[0] ? ev.touches[0] : (ev.changedTouches && ev.changedTouches[0] ? ev.changedTouches[0] : ev);
     return {
-      x: (src.clientX - rect.left) / rect.width * 390,
-      y: (src.clientY - rect.top) / rect.height * 844,
-      id: src.identifier == null ? "mouse" : src.identifier,
+      x: (ev.clientX - rect.left) / rect.width * 390,
+      y: (ev.clientY - rect.top) / rect.height * 844,
+      id: ev.pointerId,
     };
+  }
+
+  function resetStick() {
+    const held = state.stick.active;
+    state.stick.active = false;
+    state.stick.pointerId = null;
+    state.stick.tx = 0;
+    state.stick.tz = 0;
+    state.stick.sx = 0;
+    state.stick.sz = 0;
+    if (held) {
+      state.stick.spring = 1;
+      state.stick.springAt = performance.now();
+      state.stick.springX = state.stick.x;
+      state.stick.springY = state.stick.y;
+    } else if (state.stick.spring <= 0) {
+      state.stick.spring = 0;
+      state.stick.springAt = 0;
+      state.stick.x = state.stick.ox;
+      state.stick.y = state.stick.oy;
+    }
+  }
+
+  function settleStick(now) {
+    if (state.stick.active || state.stick.spring <= 0) return;
+    const elapsed = Math.max(0, (now - (state.stick.springAt || now)) / 1000);
+    const t = Math.min(1, elapsed / 0.12);
+    const ease = 1 - (1 - t) * (1 - t);
+    state.stick.x = state.stick.springX + (state.stick.ox - state.stick.springX) * ease;
+    state.stick.y = state.stick.springY + (state.stick.oy - state.stick.springY) * ease;
+    state.stick.spring = 1 - t;
+    if (t >= 1 || Math.hypot(state.stick.x - state.stick.ox, state.stick.y - state.stick.oy) < 0.6) {
+      state.stick.x = state.stick.ox;
+      state.stick.y = state.stick.oy;
+      state.stick.spring = 0;
+      state.stick.springAt = 0;
+    }
+  }
+
+  function stickHeld(id) {
+    return state.stick.pointerId === id || state.stick.pointerId === String(id) || String(state.stick.pointerId) === String(id);
+  }
+
+  function releasePointer(id) {
+    if (stickHeld(id)) resetStick();
+    if (state.look.pointerId === id || String(state.look.pointerId) === String(id)) state.look.pointerId = null;
+    if (state.actPointer === id || String(state.actPointer) === String(id)) state.actPointer = null;
+    delete state.pointersDown[id];
+    delete state.pointersDown[String(id)];
+  }
+
+  function setStickFromPoint(p) {
+    let dx = p.x - state.stick.ox;
+    let dy = p.y - state.stick.oy;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const max = STICK_TRAVEL;
+    if (len > max) {
+      dx = dx / len * max;
+      dy = dy / len * max;
+    }
+    state.stick.x = state.stick.ox + dx;
+    state.stick.y = state.stick.oy + dy;
+    let nx = dx / max;
+    let nz = -dy / max;
+    const mag = Math.sqrt(nx * nx + nz * nz);
+    const dead = 0.18;
+    if (mag < dead) {
+      state.stick.tx = 0;
+      state.stick.tz = 0;
+    } else {
+      const scaled = Math.min(1, (mag - dead) / (1 - dead));
+      state.stick.tx = nx / mag * scaled;
+      state.stick.tz = nz / mag * scaled;
+    }
   }
 
   function hitButton(p) {
@@ -586,77 +689,104 @@
   }
 
   function pointerDown(ev) {
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
     ev.preventDefault();
-    const points = ev.changedTouches ? Array.from(ev.changedTouches) : [ev];
-    points.forEach(function (touch) {
-      const p = canvasPoint(touch.identifier == null ? ev : { changedTouches: [touch] });
-      const btn = hitButton(p);
-      if (btn && btn.id !== "act") {
-        onAction(btn);
-        return;
-      }
-      if (btn && btn.id === "act") {
+    const p = canvasPoint(ev);
+    state.pointersDown[p.id] = true;
+    try { canvas.setPointerCapture(ev.pointerId); } catch (err) {}
+    const btn = hitButton(p);
+    if (btn && btn.id !== "act") {
+      onAction(btn);
+      return;
+    }
+    if (btn && btn.id === "act") {
+      if (state.actPointer == null) {
+        state.actPointer = p.id;
         state.actionQueued = true;
-        return;
       }
-      if (state.scene !== "play") return;
-      if (p.x < 170 && p.y > 620) {
-        state.stick.active = true;
-        state.stick.id = p.id;
-        state.stick.ox = 78;
-        state.stick.oy = 730;
-        state.stick.x = p.x;
-        state.stick.y = p.y;
-      } else {
-        state.look.active = true;
-        state.look.id = p.id;
-        state.look.x = p.x;
-        state.look.y = p.y;
-      }
-    });
+      return;
+    }
+    if (state.scene !== "play") return;
+    if (p.x < state.width * 0.5 && state.stick.pointerId == null) {
+      const pad = STICK_BASE + 10;
+      const ox = Math.max(pad, Math.min(state.width * 0.5 - 8, p.x));
+      const oy = Math.max(pad, Math.min(state.height - pad, p.y));
+      state.stick.active = true;
+      state.stick.pointerId = p.id;
+      state.stick.ox = ox;
+      state.stick.oy = oy;
+      state.stick.x = ox;
+      state.stick.y = oy;
+      state.stick.tx = 0;
+      state.stick.tz = 0;
+      state.stick.sx = 0;
+      state.stick.sz = 0;
+      state.stick.stamp = 0;
+      state.stick.spring = 0;
+      state.stick.springAt = 0;
+      setStickFromPoint(p);
+      return;
+    }
+    if (state.stick.pointerId != null && p.x < state.width * 0.5) return;
+    if (state.look.pointerId == null && !stickHeld(p.id) && p.id !== state.actPointer) {
+      state.look.pointerId = p.id;
+      state.look.x = p.x;
+      state.look.y = p.y;
+    }
   }
 
   function pointerMove(ev) {
+    const id = ev.pointerId;
+    if (!stickHeld(id) && state.look.pointerId !== id && String(state.look.pointerId) !== String(id)) return;
     ev.preventDefault();
-    const points = ev.changedTouches ? Array.from(ev.changedTouches) : (state.look.active || state.stick.active ? [ev] : []);
-    points.forEach(function (touch) {
-      const p = canvasPoint(touch.identifier == null ? ev : { changedTouches: [touch] });
-      if (state.stick.active && p.id === state.stick.id) {
-        let dx = p.x - state.stick.ox;
-        let dy = p.y - state.stick.oy;
-        const len = Math.sqrt(dx * dx + dy * dy) || 1;
-        const max = 46;
-        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-        state.stick.x = state.stick.ox + dx;
-        state.stick.y = state.stick.oy + dy;
-      } else if (state.look.active && p.id === state.look.id) {
-        state.lookX += p.x - state.look.x;
-        state.lookY += p.y - state.look.y;
-        state.look.x = p.x;
-        state.look.y = p.y;
-      }
-    });
+    const p = canvasPoint(ev);
+    if (state.stick.active && stickHeld(id)) {
+      setStickFromPoint(p);
+    } else if (state.look.pointerId === id || String(state.look.pointerId) === String(id)) {
+      state.lookX += p.x - state.look.x;
+      state.lookY += p.y - state.look.y;
+      state.look.x = p.x;
+      state.look.y = p.y;
+    }
   }
 
   function pointerUp(ev) {
-    const points = ev.changedTouches ? Array.from(ev.changedTouches) : [ev];
-    points.forEach(function (touch) {
-      const id = touch.identifier == null ? "mouse" : touch.identifier;
-      if (state.stick.id === id) {
-        state.stick.active = false;
-        state.stick.id = null;
-      }
-      if (state.look.id === id) {
-        state.look.active = false;
-        state.look.id = null;
-      }
-    });
+    releasePointer(ev.pointerId);
+  }
+
+  function lostCapture(ev) {
+    const id = ev.pointerId;
+    const stillDown = !!(state.pointersDown[id] || state.pointersDown[String(id)]);
+    const tracking = stickHeld(id) || state.look.pointerId === id || String(state.look.pointerId) === String(id);
+    if (stillDown && tracking) {
+      try { canvas.setPointerCapture(id); } catch (err) {}
+      return;
+    }
+    releasePointer(id);
+  }
+
+  function endTouches() {
+    resetStick();
+    state.look.pointerId = null;
+    state.actPointer = null;
+    state.pointersDown = {};
   }
 
   function bind() {
     canvas.addEventListener("pointerdown", pointerDown);
     canvas.addEventListener("pointermove", pointerMove);
+    canvas.addEventListener("pointerup", pointerUp);
+    canvas.addEventListener("pointercancel", pointerUp);
+    canvas.addEventListener("lostpointercapture", lostCapture);
+    canvas.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
     window.addEventListener("pointerup", pointerUp);
+    window.addEventListener("pointercancel", pointerUp);
+    canvas.addEventListener("touchend", function (ev) {
+      if (!ev.touches.length && state.stick.pointerId == null && state.look.pointerId == null) endTouches();
+    }, { passive: true });
+    canvas.addEventListener("touchcancel", function () { endTouches(); }, { passive: true });
+    document.addEventListener("gesturestart", function (ev) { ev.preventDefault(); });
+    document.addEventListener("touchmove", function (ev) { ev.preventDefault(); }, { passive: false });
     window.addEventListener("keydown", function (ev) {
       state.keys[ev.key.toLowerCase()] = true;
       if (ev.key.toLowerCase() === "e" && state.scene === "play") state.actionQueued = true;
@@ -665,12 +795,26 @@
     window.addEventListener("resize", resize);
   }
 
-  function inputState() {
+  function inputState(dt) {
     let moveX = 0;
     let moveZ = 0;
-    if (state.stick.active) {
-      moveX = (state.stick.x - state.stick.ox) / 46;
-      moveZ = -(state.stick.y - state.stick.oy) / 46;
+    const now = performance.now();
+    const raw = state.stick.stamp ? Math.min(0.08, (now - state.stick.stamp) / 1000) : (dt || 0.016);
+    state.stick.stamp = now;
+    if (!state.stick.active) {
+      state.stick.sx = 0;
+      state.stick.sz = 0;
+      state.stick.tx = 0;
+      state.stick.tz = 0;
+      settleStick(now);
+    } else {
+      const blend = 1 - Math.exp(-18 * Math.max(0.001, raw));
+      state.stick.sx += (state.stick.tx - state.stick.sx) * blend;
+      state.stick.sz += (state.stick.tz - state.stick.sz) * blend;
+      if (Math.abs(state.stick.sx) < 0.012) state.stick.sx = 0;
+      if (Math.abs(state.stick.sz) < 0.012) state.stick.sz = 0;
+      moveX = state.stick.sx;
+      moveZ = state.stick.sz;
     }
     if (state.keys.a || state.keys.arrowleft) moveX -= 1;
     if (state.keys.d || state.keys.arrowright) moveX += 1;
@@ -691,10 +835,13 @@
 
   function update(dt) {
     state.t += dt;
-    if (state.toastT > 0) state.toastT -= dt;
+    if (state.scene === "play") {
+      state.toastT = 0;
+      state.toast = "";
+    } else if (state.toastT > 0) state.toastT -= dt;
     if (state.scene === "title" || state.scene === "loading") showTitleWorld();
     if (state.scene === "play" && window.NeetPlay) {
-      NeetPlay.update(dt, inputState());
+      NeetPlay.update(dt, inputState(dt));
       if (state.actionQueued) {
         state.actionQueued = false;
         NeetPlay.use();
@@ -737,6 +884,22 @@
     start: beginLevel,
     play: function () { return window.NeetPlay; },
     house: function () { return window.NeetHouse; },
+    stick: function () {
+      return {
+        active: state.stick.active,
+        pointerId: state.stick.pointerId,
+        lookId: state.look.pointerId,
+        actId: state.actPointer,
+        x: state.stick.sx,
+        z: state.stick.sz,
+        tx: state.stick.tx,
+        tz: state.stick.tz,
+        ox: state.stick.ox,
+        oy: state.stick.oy,
+        kx: state.stick.x,
+        ky: state.stick.y,
+      };
+    },
   };
   window.ProofOfNap = window.NEET;
 
